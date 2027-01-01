@@ -97,6 +97,10 @@ const { check, done } = tally();
     g.bus.emit('battle:request', { monsterUid: m2.uid, seed: 7 });
     await wait(1400); // 몇 대 오간 뒤
     const f = g.fieldScene.fight;
+    // 그 판에서 m2 가 어떤 몸이었나(기세 · 최대 HP) — 함께 붙은 놈이 있어도 제 자리를 찾아 읽는다
+    const bodyOf = (fight) => (fight && fight.foes.some((x) => x.actor === m2)
+      ? fight.result.snapshot.monsters[fight.foes.findIndex((x) => x.actor === m2)] : null);
+    const body1 = bodyOf(f);
     out.cutStarted = !!f;
     const fightStep = s.player.stepMs;
     let cut = null;
@@ -124,8 +128,11 @@ const { check, done } = tally();
       g.bus.emit('battle:request', { monsterUid: m2.uid, seed: 8 });
       await wait(120);
       const f2 = g.fieldScene.fight;
-      out.resumeHp = f2 && f2.result.snapshot ? f2.result.snapshot.monsters[0].hp : null;
+      const body2 = bodyOf(f2);
+      out.resumeHp = body2 ? body2.hp : null;
       out.resumeWant = m2.fieldHp;
+      out.body1 = body1 && { mood: body1.mood, maxHp: body1.maxHp };
+      out.body2 = body2 && { mood: body2.mood, maxHp: body2.maxHp };
       for (let i = 0; i < 300 && g.fieldScene.fight; i++) await wait(100);
       g.bus.emit('battle:confirm');
     }
@@ -171,6 +178,8 @@ const { check, done } = tally();
     r.afterCut.alive ? (r.afterCut.fieldHp > 0 && r.afterCut.alerted) : true, JSON.stringify(r.afterCut));
   check('다시 붙으면 깎인 몸으로 이어서 싸운다', r.resumeHp != null && r.resumeHp === r.resumeWant,
     `${r.resumeHp} / ${r.resumeWant}`);
+  check('다시 붙어도 같은 몸이다 — 기세 · 최대 HP 가 그대로', !!r.body1 && JSON.stringify(r.body1) === JSON.stringify(r.body2),
+    `${JSON.stringify(r.body1)} → ${JSON.stringify(r.body2)}`);
   check('보스는 전투 화면으로 간다', r.bossFound && r.bossScene && !r.bossField, JSON.stringify({ s: r.bossScene, f: r.bossField }));
   check('오류 없음', errs.length === 0, errs.join(' / '));
   await browser.close();

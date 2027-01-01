@@ -1838,9 +1838,10 @@ async function runGame({ db, assets, bus, storage, account, save, viewport, soun
         if (left > 0) c.hp = Math.max(1, Math.min(c.maxHp, Math.round(left)));
       }
       // 0.80.20 — 필드에서 싸우다 놓친 몬스터는 깎인 몸으로 이어서 싸운다(사거리를 벗어나 멈춘 판).
+      // 기세도 그 판의 것을 그대로 잇는다 — 1 로 되돌리면 최대 HP 가 줄어 남은 몸이 거기서 잘린다.
       if (!actors[i].timedBoss && !actors[i].isBoss && actors[i].fieldHp > 0) {
-        c.mood = 1;
-        c.hp = Math.max(1, Math.min(c.maxHp, Math.round(actors[i].fieldHp)));
+        c.mood = actors[i].fieldMood;
+        c.hp = Math.round(actors[i].fieldHp);
       }
       return c;
     });
@@ -2288,6 +2289,7 @@ async function runGame({ db, assets, bus, storage, account, save, viewport, soun
       if (!a || a.isBoss || a.timedBoss) return;
       const left = result.monstersHp ? result.monstersHp[idx] : 0;
       a.fieldHp = a.alive && left > 0 ? left : 0;
+      a.fieldMood = result.snapshot.monsters[idx].mood;
     });
 
     Progression.clampHp(state);
